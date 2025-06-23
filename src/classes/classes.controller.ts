@@ -1,14 +1,16 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+// in src/classes/classes.controller.ts --- CONFIRMED
+import { Controller, Get, UseGuards, Request } from '@nestjs/common';
 import { ClassesService } from './classes.service';
 import { AuthGuard } from '@nestjs/passport';
 
-@UseGuards(AuthGuard('jwt')) // 保護這個 Controller 下的所有路由
+@UseGuards(AuthGuard('jwt'))
 @Controller('classes')
 export class ClassesController {
     constructor(private readonly classesService: ClassesService) {}
 
     @Get()
-    findAll() {
-        return this.classesService.findAll();
+    findAll(@Request() req) {
+        console.log('[ClassesController] Handling GET /classes request.');
+        return this.classesService.findAll(req.user);
     }
 }
