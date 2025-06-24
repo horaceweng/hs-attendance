@@ -1,4 +1,5 @@
-// in src/classes/classes.service.ts --- FINALIZED LOGIC
+// in src/classes/classes.service.ts --- FINAL DEBUGGING VERSION
+
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 
@@ -6,19 +7,24 @@ import { PrismaService } from 'src/prisma/prisma.service';
 export class ClassesService {
     constructor(private prisma: PrismaService) {}
 
-    // 確保 user 參數有明確的型別
     findAll(user: { userId: number; role: string }) {
-        console.log('[ClassesService] Received user for filtering:', user);
+        // 【偵錯日誌】將收到的 user 物件完整印出
+        console.log('[ClassesService] Starting findAll. Received user object:', JSON.stringify(user));
+
+        if (!user || !user.role) {
+            console.log('[ClassesService] User object or user.role is missing. Returning empty array.');
+            return [];
+        }
 
         if (user.role === 'GA_specialist') {
-            console.log('[ClassesService] User is GA Specialist, returning all classes.');
+            console.log('[ClassesService] Condition met: user.role is GA_specialist. Returning all classes.');
             return this.prisma.class.findMany({
                 orderBy: { id: 'asc' },
             });
         }
 
         if (user.role === 'teacher') {
-            console.log(`[ClassesService] User is Teacher, finding classes for teacherId: ${user.userId}`);
+            console.log(`[ClassesService] Condition met: user.role is teacher. Querying classes for teacherId: ${user.userId}`);
             return this.prisma.class.findMany({
                 where: {
                     teacherAssignments: {
@@ -32,7 +38,7 @@ export class ClassesService {
             });
         }
 
-        console.log('[ClassesService] User role not recognized, returning empty array.');
+        console.log(`[ClassesService] No condition met for role: ${user.role}. Returning empty array.`);
         return [];
     }
 }
