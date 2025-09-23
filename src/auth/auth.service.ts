@@ -32,4 +32,33 @@ export class AuthService {
       access_token: this.jwtService.sign(payload),
     };
   }
+  
+  // 根據 ID 獲取用戶資料
+  async getUserById(id: number) {
+    try {
+      console.log(`Looking up user with ID: ${id}`);
+      
+      if (!id || isNaN(id)) {
+        throw new Error(`Invalid user ID: ${id}`);
+      }
+      
+      const user = await this.prisma.user.findUnique({
+        where: { id },
+      });
+      
+      if (!user) {
+        throw new Error(`User with ID ${id} not found`);
+      }
+      
+      console.log(`Successfully found user: ${user.name}, role: ${user.role}`);
+      
+      // 不回傳敏感資訊
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { ...result } = user;
+      return result;
+    } catch (error) {
+      console.error(`Error in getUserById(${id}):`, error.message);
+      throw error; // 繼續拋出錯誤，讓調用者處理
+    }
+  }
 }

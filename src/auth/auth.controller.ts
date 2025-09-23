@@ -25,4 +25,39 @@ export class AuthController {
     // req.user 中包含 JwtStrategy validate 回傳的 payload
     return req.user;
   }
+  
+  // GET /auth/me
+  // 這個 API 用來獲取當前用戶的完整信息
+  @UseGuards(AuthGuard('jwt'))
+  @Get('me')
+  async getCurrentUser(@Request() req) {
+    try {
+      console.log('Auth /me request received, user payload:', req.user);
+      
+      if (!req.user || !req.user.userId) {
+        console.error('Auth /me error: Missing user ID in request');
+        return { 
+          error: 'Missing user ID in request',
+          payload: req.user 
+        };
+      }
+      
+      const user = await this.authService.getUserById(req.user.userId);
+      console.log(`Auth /me success: Found user with ID ${req.user.userId}`);
+      
+      return {
+        ...user,
+        role: req.user.role, // 確保角色信息也包含在內
+      };
+    } catch (error) {
+      console.error('Auth /me error:', error.message, error.stack);
+      
+      // 返回更有用的錯誤信息，而不是通用的 500 錯誤
+      return { 
+        error: error.message,
+        userId: req.user?.userId,
+        role: req.user?.role 
+      };
+    }
+  }
 }

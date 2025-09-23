@@ -16,6 +16,7 @@ export interface ReportRow {
   studentName: string;
   status: string;
   leaveTypeName: string | null;
+  leaveStatus: string | null;
   note: string | null;
 }
 
@@ -115,6 +116,19 @@ export class ReportsService {
                     id = `att-${attendance.id}`;
                 }
                 
+                // Determine leave status if it's a leave record
+                let leaveStatus: string | null = null;
+                if (finalStatus === 'on_leave') {
+                    const leave = leaveExceptions.find(l => 
+                        l.studentId === student.id &&
+                        currentDate >= new Date(new Date(l.startDate).setUTCHours(0,0,0,0)) &&
+                        currentDate <= new Date(new Date(l.endDate).setUTCHours(0,0,0,0))
+                    );
+                    if (leave) {
+                        leaveStatus = leave.status;
+                    }
+                }
+                
                 fullReport.push({
                     id: id,
                     date: currentDate.toISOString().split('T')[0],
@@ -123,6 +137,7 @@ export class ReportsService {
                     studentName: student.name,
                     status: finalStatus,
                     leaveTypeName: leaveTypeName,
+                    leaveStatus: leaveStatus,
                     note: note,
                 });
             }
@@ -137,7 +152,6 @@ export class ReportsService {
     }
 
     async getPendingLeavesReport(queryDto: GetPendingLeavesDto) {
-        // ... (這個方法的邏輯保持不變)
         const where: Prisma.LeaveRequestWhereInput = {
             status: 'pending',
         };
@@ -153,10 +167,15 @@ export class ReportsService {
                 where.createdAt = { lt: threeDaysAgo };
             }
         }
-        // 【新增】年級篩選邏輯
+        
+        // 年級篩選邏輯
         if (queryDto.grades && queryDto.grades.length > 0) {
             where.student = {
-                enrollments: { some: { class: { gradeId: { in: queryDto.grades.map(Number) } } } }
+                enrollments: { 
+                    some: { 
+                        class: { gradeId: { in: queryDto.grades.map(Number) } } 
+                    } 
+                }
             };
         }
 

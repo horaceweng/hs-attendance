@@ -11,8 +11,9 @@ import { ClassesModule } from './classes/classes.module';
 import { LeaveTypesModule } from './leave-types/leave-types.module';
 import { AttendanceModule } from './attendance/attendance.module';
 import { ReportsModule } from './reports/reports.module';
-
-
+import { StatisticsModule } from './statistics/statistics.module';
+import { AcademicModule } from './academic/academic.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -27,6 +28,9 @@ import { ReportsModule } from './reports/reports.module';
     LeaveTypesModule,
     AttendanceModule,
     ReportsModule,
+    StatisticsModule,
+    AcademicModule,
+    UsersModule,
   ],
   controllers: [AppController],
   providers: [AppService],
