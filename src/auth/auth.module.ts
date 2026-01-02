@@ -19,7 +19,8 @@ import { ClassAccessGuard } from './guards/class-access/class-access.guard';
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({
         secret: configService.get<string>('JWT_SECRET'),
-        signOptions: { expiresIn: '1d' },
+        // Make token lifetime configurable via JWT_EXPIRES_IN (e.g. '1d', '7d', '12h', or seconds)
+        signOptions: { expiresIn: configService.get<string>('JWT_EXPIRES_IN') || '1d' },
       }),
       inject: [ConfigService],
     }),

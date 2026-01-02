@@ -67,6 +67,12 @@ export class ReportsService {
             include: { leaveType: true },
         });
 
+        // DEBUG: log count and sample of attendance records returned by Prisma
+        console.log('[ReportsService] attendanceExceptions.count=', attendanceExceptions.length);
+        if (attendanceExceptions.length > 0) {
+            console.log('[ReportsService] attendanceExceptions.sample=', attendanceExceptions.slice(0,3).map(a => ({ id: a.id, studentId: a.studentId, attendanceDate: a.attendanceDate })));
+        }
+
         // 【核心修正】將報表邏輯改回與每日點名頁一致，pending 和 approved 的假單都視為 on_leave 的基礎
         const leaveExceptions = await this.prisma.leaveRequest.findMany({
             where: {
@@ -78,15 +84,31 @@ export class ReportsService {
             },
             include: { leaveType: true },
         });
+
+        // DEBUG: log count and sample of leave requests returned by Prisma
+        console.log('[ReportsService] leaveExceptions.count=', leaveExceptions.length);
+        if (leaveExceptions.length > 0) {
+            console.log('[ReportsService] leaveExceptions.sample=', leaveExceptions.slice(0,3).map(l => ({ id: l.id, studentId: l.studentId, startDate: l.startDate, endDate: l.endDate, status: l.status })));
+        }
         
         const fullReport: ReportRow[] = [];
         
         for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
             const currentDate = new Date(d);
+            const currentDayTime = new Date(currentDate).setUTCHours(0, 0, 0, 0);
             const reportYear = currentDate.getUTCFullYear();
 
             for (const student of studentsInScope) {
-                const enrollment = student.enrollments.find(e => e.schoolYear === reportYear);
+                // Use the student's most recent enrollment (no year-based filtering).
+                // This avoids excluding students when `schoolYear` encoding differs.
+                let enrollment: any = undefined;
+                if (student.enrollments && student.enrollments.length > 0) {
+                    enrollment = student.enrollments.reduce((a, b) => {
+                        const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+                        const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+                        return aTime >= bTime ? a : b;
+                    });
+                }
                 if (!enrollment) continue;
 
                 let finalStatus = 'present';
@@ -94,22 +116,26 @@ export class ReportsService {
                 let note: string | null = null;
                 let id = `virtual-${student.id}-${currentDate.getTime()}`;
 
-                const leave = leaveExceptions.find(l => 
-                    l.studentId === student.id &&
-                    currentDate >= new Date(new Date(l.startDate).setUTCHours(0,0,0,0)) &&
-                    currentDate <= new Date(new Date(l.endDate).setUTCHours(0,0,0,0))
+                // find both leave and attendance exceptions for this student/date
+                const attendance = attendanceExceptions.find(a =>
+                    a.studentId === student.id &&
+                    new Date(a.attendanceDate).setUTCHours(0, 0, 0, 0) === currentDayTime
                 );
+
+                const leave = leaveExceptions.find(l => {
+                    if (l.studentId !== student.id) return false;
+                    const leaveStart = new Date(l.startDate).setUTCHours(0, 0, 0, 0);
+                    const leaveEnd = new Date(l.endDate).setUTCHours(0, 0, 0, 0);
+                    return currentDayTime >= leaveStart && currentDayTime <= leaveEnd;
+                });
+
+                // Leave should override attendance: if there's a leave covering the date,
+                // report 'on_leave' regardless of an attendance record.
                 if (leave) {
                     finalStatus = 'on_leave';
                     leaveTypeName = leave.leaveType.name;
                     id = `leave-${leave.id}`;
-                }
-
-                const attendance = attendanceExceptions.find(a => 
-                    a.studentId === student.id &&
-                    new Date(a.attendanceDate).getTime() === currentDate.getTime()
-                );
-                if (attendance) {
+                } else if (attendance) {
                     finalStatus = attendance.status;
                     leaveTypeName = attendance.leaveType?.name || null;
                     note = attendance.note;
@@ -119,13 +145,14 @@ export class ReportsService {
                 // Determine leave status if it's a leave record
                 let leaveStatus: string | null = null;
                 if (finalStatus === 'on_leave') {
-                    const leave = leaveExceptions.find(l => 
-                        l.studentId === student.id &&
-                        currentDate >= new Date(new Date(l.startDate).setUTCHours(0,0,0,0)) &&
-                        currentDate <= new Date(new Date(l.endDate).setUTCHours(0,0,0,0))
-                    );
-                    if (leave) {
-                        leaveStatus = leave.status;
+                    const leaveMatch = leaveExceptions.find(l => {
+                        if (l.studentId !== student.id) return false;
+                        const leaveStart = new Date(l.startDate).setUTCHours(0, 0, 0, 0);
+                        const leaveEnd = new Date(l.endDate).setUTCHours(0, 0, 0, 0);
+                        return currentDayTime >= leaveStart && currentDayTime <= leaveEnd;
+                    });
+                    if (leaveMatch) {
+                        leaveStatus = leaveMatch.status;
                     }
                 }
                 
